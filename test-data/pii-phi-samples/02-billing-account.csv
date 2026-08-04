@@ -1,0 +1,4 @@
+patient_name,account_number,invoice_number,email,amount
+Jordan Kim,ACC-789012,INV-440019,jordan.kim@example.test,245.18
+Priya Shah,ACCT-456789,INV-440020,priya.shah@example.test,918.42
+Marcus Reed,12345-6789,INV-440021,marcus.reed@example.test,73.50

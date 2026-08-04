@@ -1,62 +1,52 @@
-"""
-AccountNumberRecognizer — HIPAA Safe Harbor identifier #10 (supplemental).
+"""AccountNumberRecognizer — HIPAA Safe Harbor identifier #10."""
 
-Supplements Presidio's native US_BANK_NUMBER with broader recall for
-non-bank accounts: utility, retail, medical billing, patient financial.
+from __future__ import annotations
 
-Context keywords required to distinguish from other number sequences.
+import re
+from typing import List
 
-Accepted false-positive surface (by design):
-  - account_numeric (\\b\\d{6,16}\\b, score=0.25): requires context boost to reach
-    THRESHOLD=0.5. With account-adjacent context words (e.g. "invoice number",
-    "reference number"), some ordinary business numbers (order IDs, confirmation
-    codes, tracking numbers) will be flagged — this is acceptable for a
-    recall-biased medical/financial document scanner.
-"""
-
-from presidio_analyzer import Pattern, PatternRecognizer
-
-CONTEXT_WORDS = [
-    "account",
-    "account number",
-    "account #",
-    "account no",
-    "acct",
-    "acct #",
-    "acct no",
-    "billing account",
-    "patient account",
-    "financial account",
-    "utility account",
-    "customer account",
-    "reference number",
-    "invoice number",
-]
+from presidio_analyzer import EntityRecognizer, RecognizerResult
+from presidio_analyzer.nlp_engine import NlpArtifacts
 
 
-class AccountNumberRecognizer(PatternRecognizer):
-    """Detect non-bank account numbers in text."""
+class AccountNumberRecognizer(EntityRecognizer):
+    """Detect labeled account numbers without NLP context boosting."""
 
-    PATTERNS = [
-        # Numeric 6-16 digits (requires context boost to reach threshold)
-        Pattern(
-            name="account_numeric",
-            regex=r"\b\d{6,16}\b",
-            score=0.25,
-        ),
-        # Alphanumeric with optional dash/hyphen: "ACC-789012", "12345-678"
-        Pattern(
-            name="account_alphanumeric",
-            regex=r"\b[A-Z0-9]{3,6}[-]\d{4,10}\b",
-            score=0.40,
-        ),
-    ]
+    LABEL_RE = re.compile(
+        r"\b(?:Account|Acct|Billing\s+Account|Patient\s+Account|"
+        r"Financial\s+Account|Customer\s+Account)"
+        r"\s*(?:Number|No\.?|#)?[\s:#.-]+"
+        r"(?P<account>(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{5,19})\b",
+        re.IGNORECASE,
+    )
+    PREFIXED_RE = re.compile(
+        r"\b(?P<account>ACCT?-(?=[A-Z0-9]*\d)[A-Z0-9]{4,12})\b",
+        re.IGNORECASE,
+    )
 
     def __init__(self) -> None:
         super().__init__(
-            supported_entity="ACCOUNT_NUMBER",
-            patterns=self.PATTERNS,
-            context=CONTEXT_WORDS,
-            supported_language="en",
+            supported_entities=["ACCOUNT_NUMBER"],
             name="AccountNumberRecognizer",
+            supported_language="en",
         )
+
+    def analyze(
+        self,
+        text: str,
+        entities: List[str],
+        nlp_artifacts: NlpArtifacts | None = None,
+    ) -> List[RecognizerResult]:
+        if "ACCOUNT_NUMBER" not in entities:
+            return []
+
+        results: list[RecognizerResult] = []
+        seen: set[tuple[int, int]] = set()
+        for regex, score in ((self.LABEL_RE, 0.85), (self.PREFIXED_RE, 0.75)):
+            for match in regex.finditer(text):
+                start, end = match.span("account")
+                if (start, end) in seen:
+                    continue
+                results.append(RecognizerResult("ACCOUNT_NUMBER", start, end, score))
+                seen.add((start, end))
+        return results

@@ -1,0 +1,17 @@
+[Unit]
+Description=ScanMeNow endpoint scanning agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+EnvironmentFile=-/etc/scanmenow/agent.env
+WorkingDirectory=/opt/scanmenow
+ExecStart=/opt/scanmenow/.venv/bin/scanmenow-agent-service
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

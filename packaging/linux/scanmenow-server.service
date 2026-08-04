@@ -1,0 +1,18 @@
+[Unit]
+Description=ScanMeNow browser workbench server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=scanmenow
+Group=scanmenow
+EnvironmentFile=-/etc/scanmenow/server.env
+WorkingDirectory=/opt/scanmenow
+ExecStart=/opt/scanmenow/.venv/bin/scanmenow-server-service
+Restart=on-failure
+RestartSec=5
+StateDirectory=scanmenow
+
+[Install]
+WantedBy=multi-user.target

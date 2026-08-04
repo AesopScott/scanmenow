@@ -35,6 +35,10 @@ def init_db(db_path: Path | None = None) -> None:
     """
     Create the database schema if it does not already exist.
 
+    Idempotent migrations:
+    - Task #5: ALTER TABLE findings ADD COLUMN source_line INTEGER (nullable)
+    - Task #8: ALTER TABLE findings ADD COLUMN created_at TEXT NOT NULL DEFAULT ''
+
     Args:
         db_path: Path to the .db file. Uses get_db_path() if not provided.
     """
@@ -60,4 +64,23 @@ def init_db(db_path: Path | None = None) -> None:
                 source_file  TEXT NOT NULL DEFAULT ''
             );
         """)
+
+    # Idempotent migration: source_line (Task #5)
+    try:
+        with conn:
+            conn.execute(
+                "ALTER TABLE findings ADD COLUMN source_line INTEGER"
+            )
+    except sqlite3.OperationalError:
+        pass  # Column already exists — idempotent
+
+    # Idempotent migration: created_at on findings (Task #8)
+    try:
+        with conn:
+            conn.execute(
+                "ALTER TABLE findings ADD COLUMN created_at TEXT NOT NULL DEFAULT ''"
+            )
+    except sqlite3.OperationalError:
+        pass  # Column already exists — idempotent
+
     conn.close()

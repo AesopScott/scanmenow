@@ -1,0 +1,6 @@
+Lab order
+Name: Hannah Lee
+Medical record number: MR-AB12345
+Specimen ID: LAB-20260419-778
+Ordering provider email: labdesk@example.test
+Portal URL: https://portal.example.test/orders/LAB-20260419-778

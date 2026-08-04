@@ -1,77 +1,70 @@
-"""
-CertificateLicenseRecognizer — HIPAA Safe Harbor identifier #11 (supplemental).
+"""CertificateLicenseRecognizer — HIPAA Safe Harbor identifier #11."""
 
-Supplements Presidio's native MEDICAL_LICENSE and US_DRIVER_LICENSE with
-broader recall for professional certificates, occupational licenses,
-non-US licenses, and other credential numbers.
+from __future__ import annotations
 
-Context keywords required for broad alphanumeric patterns.
-"""
+import re
+from typing import List
 
-from presidio_analyzer import Pattern, PatternRecognizer
-
-CONTEXT_WORDS = [
-    "license",
-    "license number",
-    "license #",
-    "license no",
-    "lic",
-    "lic #",
-    "certificate",
-    "certificate number",
-    "cert",
-    "cert #",
-    "credential",
-    "credential number",
-    "professional license",
-    "occupational license",
-    "state license",
-    "registration number",
-    "permit number",
-    "permit #",
-    "DEA",
-    "NPI",
-]
+from presidio_analyzer import EntityRecognizer, RecognizerResult
+from presidio_analyzer.nlp_engine import NlpArtifacts
 
 
-class CertificateLicenseRecognizer(PatternRecognizer):
-    """Detect professional certificate and license numbers in text."""
+class CertificateLicenseRecognizer(EntityRecognizer):
+    """Detect labeled certificate, credential, license, DEA, NPI, and permit IDs."""
 
-    PATTERNS = [
-        # DEA number format: 2 letters + 7 digits (high confidence)
-        Pattern(
-            name="dea_number",
-            regex=r"\b[A-Z]{2}\d{7}\b",
-            score=0.70,
-        ),
-        # NPI: 10-digit numeric starting with 1 or 2 (needs context to reach threshold)
-        # Score intentionally below THRESHOLD=0.5 — requires NPI context keyword boost.
-        # A 10-digit number starting with 1 or 2 is too broad to fire without context
-        # (matches phone numbers, reference numbers, order IDs, etc.).
-        Pattern(
-            name="npi_number",
-            regex=r"\b[12]\d{9}\b",
-            score=0.30,
-        ),
-        # Alphanumeric 4-12 chars (needs context to pass threshold)
-        Pattern(
-            name="license_alphanumeric",
-            regex=r"\b[A-Z]{1,4}[-]?\d{4,10}\b",
-            score=0.30,
-        ),
-        # All-numeric 5-10 digits (needs context to pass threshold)
-        Pattern(
-            name="license_numeric",
-            regex=r"\b\d{5,10}\b",
-            score=0.25,
-        ),
-    ]
+    LABEL_RE = re.compile(
+        r"\b(?:State\s+License|Professional\s+License|Occupational\s+License|"
+        r"Certificate|Credential|Registration|Permit|DEA|NPI-like\s+reference|NPI)"
+        r"\s*(?:Number|No\.?|#)?[\s:#.-]+"
+        r"(?P<license>(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,19})\b",
+        re.IGNORECASE,
+    )
+    PREFIXED_RE = re.compile(
+        r"\b(?P<license>(?:LIC|CERT|DEA|NPI)-(?=[A-Z0-9-]*\d)[A-Z0-9-]{4,16})\b",
+        re.IGNORECASE,
+    )
+    DEA_RE = re.compile(r"\b(?P<license>[A-Z]{2}\d{7})\b")
+
+    @staticmethod
+    def _dea_ok(value: str) -> bool:
+        """Validate the DEA registration checksum (last digit)."""
+        d = [ord(c) - 48 for c in value[2:]]
+        check = (d[0] + d[2] + d[4] + 2 * (d[1] + d[3] + d[5])) % 10
+        return check == d[6]
 
     def __init__(self) -> None:
         super().__init__(
-            supported_entity="CERTIFICATE_LICENSE_NUMBER",
-            patterns=self.PATTERNS,
-            context=CONTEXT_WORDS,
-            supported_language="en",
+            supported_entities=["CERTIFICATE_LICENSE_NUMBER"],
             name="CertificateLicenseRecognizer",
+            supported_language="en",
         )
+
+    def analyze(
+        self,
+        text: str,
+        entities: List[str],
+        nlp_artifacts: NlpArtifacts | None = None,
+    ) -> List[RecognizerResult]:
+        if "CERTIFICATE_LICENSE_NUMBER" not in entities:
+            return []
+
+        results: list[RecognizerResult] = []
+        seen: set[tuple[int, int]] = set()
+        for regex, score in (
+            (self.LABEL_RE, 0.85),
+            (self.PREFIXED_RE, 0.80),
+            (self.DEA_RE, 0.70),
+        ):
+            for match in regex.finditer(text):
+                start, end = match.span("license")
+                if (start, end) in seen:
+                    continue
+                # The unlabeled DEA pattern collides with passport-shaped IDs;
+                # require a valid DEA checksum before trusting it.
+                if regex is self.DEA_RE and not self._dea_ok(match.group("license")):
+                    continue
+                results.append(
+                    RecognizerResult("CERTIFICATE_LICENSE_NUMBER", start, end, score)
+                )
+                seen.add((start, end))
+        return results

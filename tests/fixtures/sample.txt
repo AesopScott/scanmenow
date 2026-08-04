@@ -1,0 +1,5 @@
+Patient: John Smith
+SSN: 123-45-6789
+DOB: 1985-03-15
+Email: john.smith@hospital.org
+MRN: MRN-00099

@@ -37,3 +37,4 @@ class Finding:
     score: float = 0.0
     text_snippet: str = ""
     source_file: str = ""
+    source_line: Optional[int] = None  # Task #5 — line number within source_file (text-based formats)

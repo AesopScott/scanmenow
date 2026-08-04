@@ -1,0 +1,8 @@
+{
+  "patient": "Elena Brooks",
+  "health_plan": "ExampleCare Silver",
+  "beneficiary_number": "BEN987654321",
+  "member_id": "HP-44556677",
+  "phone": "(720) 555-0142",
+  "diagnosis": "Type 2 diabetes follow-up"
+}

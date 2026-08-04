@@ -1,0 +1,7 @@
+Patient: Maria Alvarez
+DOB: 1978-04-22
+Phone: 303-555-0198
+Email: maria.alvarez@example.test
+SSN: 123-45-6789
+MRN: MRN: 7834291
+Notes: Patient reported persistent headaches and was referred for imaging.

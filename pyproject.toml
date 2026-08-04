@@ -1,6 +1,6 @@
 [project]
 name = "scanmenow"
-version = "0.1.1"
+version = "0.1.26"
 description = "Data governance platform for discovering, reducing, and managing sensitive data"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,14 +20,22 @@ dependencies = [
     "pillow>=10.0.0",           # Image handling (required by pytesseract)
     "pdf2image>=1.17.0",        # Scanned PDF → image pages; requires Poppler system install
     "pdfminer-six>=20251230",   # PDF text extraction fallback
+    # --- Windows alternate-credential impersonation (run-as for network shares) ---
+    "pywin32>=306 ; sys_platform == 'win32'",  # LogonUser / ImpersonateLoggedOnUser
     # NOTE — system installs required (not Python packages):
     #   Tesseract OCR  : https://github.com/tesseract-ocr/tesseract
     #   Poppler        : https://poppler.freedesktop.org  (for pdf2image)
     #   LibreOffice ≥7.4: https://www.libreoffice.org    (for .doc legacy extraction)
+    "send2trash>=1.8.2",
 ]
 
 [project.scripts]
 scanmenow = "scanmenow.cli:app"
+scanmenow-desktop = "scanmenow.desktop:main"
+scanmenow-agent-app = "scanmenow.agent_desktop:main"
+scanmenow-server-app = "scanmenow.server_desktop:main"
+scanmenow-agent-service = "scanmenow.agent_service:main"
+scanmenow-server-service = "scanmenow.server_service:main"
 
 [build-system]
 requires = ["hatchling"]
