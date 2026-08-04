@@ -1,0 +1,6 @@
+Implant inventory note
+Patient ID: 654321
+Device serial number: DEV-44991233
+UDI: (01)00889883001234(17)260101(10)LOT7788
+Procedure date: 2026-02-09
+Surgeon contact: surgeon.office@example.test

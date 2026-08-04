@@ -1,81 +1,58 @@
-"""
-DeviceIdentifierRecognizer — HIPAA Safe Harbor identifier #13.
+"""DeviceIdentifierRecognizer — HIPAA Safe Harbor identifier #13."""
 
-Detects medical device identifiers and equipment serial numbers.
-High variability across manufacturers — recall-biased, context required.
+from __future__ import annotations
 
-Context keywords required to distinguish from generic numeric strings.
+import re
+from typing import List
 
-Accepted false-positive surface (by design):
-  - device_alphanumeric (\\b[A-Z]{1,5}[-]?\\d{5,12}\\b, score=0.30): with serial/
-    device context, will match product codes, model numbers, and lot numbers that
-    are not device identifiers. Acceptable given high variability across
-    manufacturers and the recall-biased design intent.
-  - device_numeric (\\b\\d{6,15}\\b, score=0.25): requires context boost. Will
-    match any long numeric string near serial/UDI context keywords.
-"""
-
-from presidio_analyzer import Pattern, PatternRecognizer
-
-CONTEXT_WORDS = [
-    "serial",
-    "serial number",
-    "serial #",
-    "serial no",
-    "S/N",
-    "SN:",
-    "SN#",
-    "device id",
-    "device identifier",
-    "device serial",
-    "equipment id",
-    "equipment serial",
-    "asset id",
-    "asset number",
-    "instrument id",
-    "model number",
-    "lot number",
-    "batch number",
-    "UDI",
-    "unique device identifier",
-]
+from presidio_analyzer import EntityRecognizer, RecognizerResult
+from presidio_analyzer.nlp_engine import NlpArtifacts
 
 
-class DeviceIdentifierRecognizer(PatternRecognizer):
-    """Detect medical device and equipment serial numbers in text."""
+class DeviceIdentifierRecognizer(EntityRecognizer):
+    """Detect labeled device, equipment, serial, lot, and UDI identifiers."""
 
-    PATTERNS = [
-        # S/N or SN: prefix (high confidence with explicit marker)
-        Pattern(
-            name="device_sn_prefix",
-            regex=r"\b(?:S/N|SN)[:\s#]{0,2}[A-Z0-9]{4,16}\b",
-            score=0.70,
-        ),
-        # UDI-style: (01)NNNNNNNNNNNNN format
-        Pattern(
-            name="device_udi",
-            regex=r"\(0[12]\)\d{13,14}",
-            score=0.80,
-        ),
-        # Alphanumeric serial: "ABC-12345678" (needs context to pass threshold)
-        Pattern(
-            name="device_alphanumeric",
-            regex=r"\b[A-Z]{1,5}[-]?\d{5,12}\b",
-            score=0.30,
-        ),
-        # Numeric-only serial 6-15 digits (needs context to pass threshold)
-        Pattern(
-            name="device_numeric",
-            regex=r"\b\d{6,15}\b",
-            score=0.25,
-        ),
-    ]
+    LABEL_RE = re.compile(
+        r"\b(?:Device\s+(?:Identifier|ID|Serial)|Device|Equipment\s+(?:ID|Serial)|"
+        r"Asset\s+(?:ID|Number)|Instrument\s+ID|Model\s+Number|Lot\s+Number|"
+        r"Batch\s+Number|UDI|Unique\s+Device\s+Identifier|Serial\s+(?:Number|No\.?|#)|"
+        r"S/N|SN)"
+        r"[\s:#.-]+(?P<device>(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{5,19})\b",
+        re.IGNORECASE,
+    )
+    UDI_RE = re.compile(r"(?P<device>\(0[12]\)\d{13,14})", re.IGNORECASE)
+    PREFIXED_RE = re.compile(
+        r"\b(?P<device>DEV-[A-Z0-9]{4,12})\b",
+        re.IGNORECASE,
+    )
 
     def __init__(self) -> None:
         super().__init__(
-            supported_entity="DEVICE_IDENTIFIER",
-            patterns=self.PATTERNS,
-            context=CONTEXT_WORDS,
-            supported_language="en",
+            supported_entities=["DEVICE_IDENTIFIER"],
             name="DeviceIdentifierRecognizer",
+            supported_language="en",
         )
+
+    def analyze(
+        self,
+        text: str,
+        entities: List[str],
+        nlp_artifacts: NlpArtifacts | None = None,
+    ) -> List[RecognizerResult]:
+        if "DEVICE_IDENTIFIER" not in entities:
+            return []
+
+        results: list[RecognizerResult] = []
+        seen: set[tuple[int, int]] = set()
+        for regex, score in (
+            (self.LABEL_RE, 0.85),
+            (self.UDI_RE, 0.85),
+            (self.PREFIXED_RE, 0.75),
+        ):
+            for match in regex.finditer(text):
+                start, end = match.span("device")
+                if (start, end) in seen:
+                    continue
+                results.append(RecognizerResult("DEVICE_IDENTIFIER", start, end, score))
+                seen.add((start, end))
+        return results

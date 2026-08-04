@@ -1,0 +1,4 @@
+Control note
+This file contains ordinary operational text with no obvious patient identifiers.
+The scanner may still flag dates or URLs if present elsewhere, but this note is
+intended to be mostly quiet.

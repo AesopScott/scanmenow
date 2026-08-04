@@ -1,0 +1,4 @@
+ticket_id,requester,email,ip_address,issue
+TCK-1001,Dylan Evans,dylan.evans@example.test,10.44.12.8,portal login reset
+TCK-1002,Maya Flores,maya.flores@example.test,172.16.3.22,incorrect bill
+TCK-1003,Ethan Ward,ethan.ward@example.test,192.168.1.47,missing lab result

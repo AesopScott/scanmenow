@@ -1,0 +1,12 @@
+Dense mixed record for scanner validation.
+Patient medical record number MRN: 11223344.
+Health plan beneficiary number BEN445566778.
+Account number ACC-334455.
+Vehicle VIN 5YJ3E1EA7KF317000.
+Device identifier DEV-22114455.
+Fingerprint template BIO-556677.
+Email dense.record@example.test.
+Phone 719-555-0199.
+SSN 987-65-4321.
+DL # D1234567.
+URL https://care.example.test/patient/MRN11223344.

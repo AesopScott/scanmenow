@@ -1,0 +1,9 @@
+{
+  "appeal_id": "APL-2026-4477",
+  "patient_name": "Isaac Turner",
+  "beneficiary": "HPLAN-33445566",
+  "claim_number": "CLM-77889900",
+  "ssn_last_four": "6789",
+  "contact_email": "appeals@example.test",
+  "condition": "post-operative infection"
+}

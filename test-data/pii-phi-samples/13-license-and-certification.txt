@@ -1,0 +1,6 @@
+Credentialing review
+Clinician: Dr. Test Provider
+State license number: LIC-CO-556677
+Certificate number: CERT-889900
+NPI-like reference: 1234567893
+Credentialing contact: credentials@example.test

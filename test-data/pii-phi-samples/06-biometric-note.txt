@@ -1,0 +1,6 @@
+Biometric enrollment
+Patient: Sam Rivera
+Fingerprint template ID: BIO-998877
+Retina scan reference: RET-10293847
+Voiceprint key: VP-778899
+Clinic IP address: 192.168.44.21

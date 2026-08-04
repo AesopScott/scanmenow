@@ -1,0 +1,7 @@
+Radiology report
+Patient: Ava Thompson
+MRN 9988776
+Exam date: 2026-05-11
+Accession number: RAD-20260511-321
+Referring physician phone: 303-555-0133
+Image archive URL: https://images.example.test/study/RAD-20260511-321

@@ -1,64 +1,65 @@
-"""
-MedicalRecordRecognizer — HIPAA Safe Harbor identifier #8.
+"""MedicalRecordRecognizer — HIPAA Safe Harbor identifier #8."""
 
-Detects medical record numbers (MRNs) using:
-  - Prefixed patterns: "MRN: 7834291", "MR-ABC123", "Patient ID: 123456"
-  - Context keywords boost score via AnalyzerEngine (+0.35)
+from __future__ import annotations
 
-Recall-biased: missing PHI is worse than a false positive.
+import re
+from typing import List
 
-Accepted false-positive surface (by design):
-  - mrn_numeric (\\b\\d{6,10}\\b, score=0.25): requires context boost to reach
-    THRESHOLD=0.5. Without a context keyword, bare 6-10 digit numbers (invoice
-    IDs, order numbers, confirmation codes, date fragments) will not fire.
-    With context, some non-MRN numbers will be flagged — this is acceptable.
-"""
-
-from presidio_analyzer import Pattern, PatternRecognizer
-
-CONTEXT_WORDS = [
-    "mrn",
-    "medical record",
-    "medical record number",
-    "patient id",
-    "patient number",
-    "chart number",
-    "chart #",
-    "chart no",
-    "record number",
-    "record #",
-]
+from presidio_analyzer import EntityRecognizer, RecognizerResult
+from presidio_analyzer.nlp_engine import NlpArtifacts
 
 
-class MedicalRecordRecognizer(PatternRecognizer):
-    """Detect medical record numbers in clinical text."""
+class MedicalRecordRecognizer(EntityRecognizer):
+    """Detect medical record numbers without relying on NLP context boosts."""
 
-    PATTERNS = [
-        # Explicitly prefixed: "MRN: 7834291", "MR-ABC1234", "MRN 123456"
-        Pattern(
-            name="mrn_prefixed",
-            regex=r"\b(?:MRN|MR)[-:\s]{0,2}[A-Z0-9]{5,12}\b",
-            score=0.75,
-        ),
-        # Context-anchored: 5-10 digit numeric (needs context boost to pass threshold)
-        Pattern(
-            name="mrn_numeric",
-            regex=r"\b\d{6,10}\b",
-            score=0.25,
-        ),
-        # Alphanumeric with dash: "AB-123456", "MED-7890123"
-        Pattern(
-            name="mrn_alphanumeric",
-            regex=r"\b[A-Z]{1,4}-\d{5,9}\b",
-            score=0.50,
-        ),
-    ]
+    LABEL_RE = re.compile(
+        r"\b(?:MRN|M\s*R\s*N|MR|Medical[_\s-]+Record(?:[_\s-]+Number)?|"
+        r"Record[_\s-]+(?:Number|No\.?|#)|Chart[_\s-]+(?:Number|No\.?|#)|"
+        r"Record\s*#|Patient[_\s-]+(?:ID|Number|No\.?|#))"
+        r"[\s\"':=#._-]+(?:MRN[\s:#.-]*)?"
+        r"(?P<mrn>(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,14})\b",
+        re.IGNORECASE,
+    )
+    PREFIXED_RE = re.compile(
+        r"\b(?:MRN|M\s*R\s*N|MR)[-:\s]{0,2}(?P<mrn>(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,12})\b",
+        re.IGNORECASE,
+    )
 
     def __init__(self) -> None:
         super().__init__(
-            supported_entity="MEDICAL_RECORD_NUMBER",
-            patterns=self.PATTERNS,
-            context=CONTEXT_WORDS,
-            supported_language="en",
+            supported_entities=["MEDICAL_RECORD_NUMBER"],
             name="MedicalRecordRecognizer",
+            supported_language="en",
         )
+
+    def analyze(
+        self,
+        text: str,
+        entities: List[str],
+        nlp_artifacts: NlpArtifacts | None = None,
+    ) -> List[RecognizerResult]:
+        if "MEDICAL_RECORD_NUMBER" not in entities:
+            return []
+
+        results: list[RecognizerResult] = []
+        seen: set[tuple[int, int]] = set()
+
+        for regex, score in (
+            (self.LABEL_RE, 0.85),
+            (self.PREFIXED_RE, 0.80),
+        ):
+            for match in regex.finditer(text):
+                start, end = match.span("mrn")
+                if (start, end) in seen:
+                    continue
+                # Skip product/part codes that share the "MR-" shape
+                # (e.g. "Part MR-9425", "Model MR-12").
+                pre = text[max(0, start - 14):start].lower()
+                if any(w in pre for w in ("part", "model", "sku", "lot ", "item", "unit")):
+                    continue
+                results.append(
+                    RecognizerResult("MEDICAL_RECORD_NUMBER", start, end, score)
+                )
+                seen.add((start, end))
+
+        return results

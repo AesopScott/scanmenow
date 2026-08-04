@@ -1,0 +1,7 @@
+Discharge summary
+Patient: Grace Morgan
+Address: 742 Example Ridge Road, Denver, CO 80202
+Phone: 970-555-0161
+Email: grace.morgan@example.test
+Account number: 778899001122
+Discharge date: 2026-03-28
